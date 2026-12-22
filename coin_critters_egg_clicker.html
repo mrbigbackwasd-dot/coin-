@@ -1,0 +1,1865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coin Critters - Egg Clicker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] }
+      }
+    }
+  }
+</script>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(17, 25, 44, 0.72);
+    --border: rgba(255, 255, 255, 0.1);
+    --gold: #ffd45a;
+    --common: #cbd5e1;
+    --uncommon: #4ade80;
+    --rare: #60a5fa;
+    --epic: #c084fc;
+    --legendary: #fbbf24;
+    --mythic: #f472b6;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: #f8fafc;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(circle at 15% 0%, rgba(99, 102, 241, 0.22), transparent 40%),
+      radial-gradient(circle at 85% 10%, rgba(245, 158, 11, 0.16), transparent 36%),
+      radial-gradient(circle at 50% 100%, rgba(56, 189, 248, 0.12), transparent 45%),
+      linear-gradient(180deg, #0b1120 0%, #070b14 100%);
+    background-attachment: fixed;
+    overflow-x: hidden;
+  }
+
+  .glass {
+    background: var(--panel);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .glass-soft {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .glass-soft:hover {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.065);
+  }
+
+  /* Coin stage and orbiting pets */
+  .stage {
+    position: relative;
+    width: min(340px, 90vw);
+    height: 310px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .coin-halo {
+    position: absolute;
+    width: 240px;
+    height: 240px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 212, 90, 0.28) 0%, rgba(255, 189, 53, 0.08) 45%, transparent 72%);
+    pointer-events: none;
+    animation: haloPulse 3.2s ease-in-out infinite;
+  }
+
+  @keyframes haloPulse {
+    0%, 100% { transform: scale(0.95); opacity: 0.8; }
+    50% { transform: scale(1.08); opacity: 1; }
+  }
+
+  .followers-arc {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .follower-orb {
+    position: absolute;
+    width: 68px;
+    height: 68px;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 38px;
+    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.16), rgba(15, 23, 42, 0.65));
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    transform: translate(-50%, -50%);
+    animation: orbitFloat 2.8s ease-in-out infinite;
+    user-select: none;
+  }
+
+  .follower-orb.slot-0 { left: 16%; top: 34%; animation-delay: 0s; }
+  .follower-orb.slot-1 { left: 37%; top: 14%; animation-delay: 0.45s; }
+  .follower-orb.slot-2 { left: 63%; top: 14%; animation-delay: 0.9s; }
+  .follower-orb.slot-3 { left: 84%; top: 34%; animation-delay: 1.35s; }
+
+  @keyframes orbitFloat {
+    0%, 100% { transform: translate(-50%, -50%) translateY(0px) rotate(-6deg); }
+    50% { transform: translate(-50%, -50%) translateY(-13px) rotate(6deg); }
+  }
+
+  .follower-orb[data-rarity="Common"]    { box-shadow: 0 0 22px rgba(203, 213, 225, 0.35); border-color: rgba(203, 213, 225, 0.45); }
+  .follower-orb[data-rarity="Uncommon"]  { box-shadow: 0 0 24px rgba(74, 222, 128, 0.45);  border-color: rgba(74, 222, 128, 0.55); }
+  .follower-orb[data-rarity="Rare"]      { box-shadow: 0 0 26px rgba(96, 165, 250, 0.55);  border-color: rgba(96, 165, 250, 0.65); }
+  .follower-orb[data-rarity="Epic"]      { box-shadow: 0 0 28px rgba(192, 132, 252, 0.6);  border-color: rgba(192, 132, 252, 0.7); }
+  .follower-orb[data-rarity="Legendary"] { box-shadow: 0 0 32px rgba(251, 191, 36, 0.68);  border-color: rgba(251, 191, 36, 0.8); }
+  .follower-orb[data-rarity="Mythic"]    { box-shadow: 0 0 36px rgba(244, 114, 182, 0.8);  border-color: rgba(244, 114, 182, 0.9); }
+
+  .coin-btn {
+    position: relative;
+    z-index: 2;
+    width: 196px;
+    height: 196px;
+    margin-top: 26px;
+    border-radius: 50%;
+    border: 8px solid #fff3b0;
+    background: radial-gradient(circle at 30% 24%, #fff7c2 0%, #ffd23f 42%, #e08e0b 100%);
+    box-shadow:
+      0 14px 0 #8a5205,
+      0 26px 50px rgba(0, 0, 0, 0.55),
+      0 0 40px rgba(255, 200, 60, 0.25),
+      inset 0 0 0 8px #f5a618;
+    display: grid;
+    place-items: center;
+    font-size: 92px;
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+    transition: transform 0.08s cubic-bezier(.22, 1, .36, 1), box-shadow 0.08s ease, filter 0.15s ease;
+  }
+
+  .coin-btn:hover {
+    filter: brightness(1.06);
+    transform: translateY(-2px) scale(1.02);
+  }
+
+  .coin-btn:active,
+  .coin-btn.popping {
+    transform: translateY(8px) scale(0.95);
+    box-shadow:
+      0 6px 0 #8a5205,
+      0 14px 28px rgba(0, 0, 0, 0.45),
+      0 0 55px rgba(255, 212, 90, 0.45),
+      inset 0 0 0 8px #f5a618;
+  }
+
+  /* Gingerbread Mode Button Styling */
+  body.event-mode .coin-btn {
+    border-color: #fde68a;
+    background: radial-gradient(circle at 30% 24%, #d97706 0%, #b45309 50%, #78350f 100%);
+    box-shadow:
+      0 14px 0 #451a03,
+      0 26px 50px rgba(0, 0, 0, 0.55),
+      0 0 40px rgba(239, 68, 68, 0.28),
+      inset 0 0 0 8px #f59e0b;
+  }
+  body.event-mode .coin-btn:active,
+  body.event-mode .coin-btn.popping {
+    box-shadow:
+      0 6px 0 #451a03,
+      0 14px 28px rgba(0, 0, 0, 0.45),
+      0 0 55px rgba(245, 158, 11, 0.45),
+      inset 0 0 0 8px #f59e0b;
+  }
+  body.event-mode .coin-halo {
+    background: radial-gradient(circle, rgba(239, 68, 68, 0.3) 0%, rgba(22, 163, 74, 0.12) 45%, transparent 72%);
+  }
+
+  /* Undiscovered Pet Silhouette in Index */
+  .index-locked svg {
+    filter: brightness(0) opacity(0.32);
+  }
+  body.event-mode .main-only { display: none; }
+  body:not(.event-mode) .event-only { display: none; }
+
+  /* Floating click numbers */
+  .float-text {
+    position: absolute;
+    color: #ffe47a;
+    font-size: 22px;
+    font-weight: 900;
+    pointer-events: none;
+    z-index: 10;
+    text-shadow: 0 3px 12px rgba(0, 0, 0, 0.85);
+    animation: floatUp 0.85s cubic-bezier(.18, .89, .32, 1.28) forwards;
+    white-space: nowrap;
+  }
+
+  @keyframes floatUp {
+    0%   { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+    20%  { transform: translate(-50%, -18px) scale(1.12); }
+    100% { opacity: 0; transform: translate(-50%, -95px) scale(0.95); }
+  }
+
+  /* Buttons */
+  .btn-gold {
+    background: linear-gradient(180deg, #ffe98a 0%, #ffba2c 100%);
+    color: #111827;
+    font-weight: 800;
+    border-radius: 12px;
+    box-shadow: 0 3px 0 #9f6308, 0 8px 18px rgba(255, 186, 44, 0.22);
+    transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+  }
+  .btn-gold:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-gold:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #9f6308; }
+  .btn-gold:disabled { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.5); box-shadow: none; }
+
+  .btn-rebirth {
+    background: linear-gradient(135deg, #c084fc 0%, #ec4899 55%, #f59e0b 100%);
+    color: #ffffff;
+    font-weight: 800;
+    border-radius: 12px;
+    box-shadow: 0 3px 0 #701a75, 0 8px 22px rgba(236, 72, 153, 0.28);
+    transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+  }
+  .btn-rebirth:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-rebirth:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #701a75; }
+  .btn-rebirth:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.6); box-shadow: none; }
+
+  .btn-secondary {
+    background: rgba(51, 65, 85, 0.85);
+    color: #f1f5f9;
+    font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 11px;
+    transition: background 0.15s ease, transform 0.08s ease;
+  }
+  .btn-secondary:hover { background: rgba(71, 85, 105, 0.95); }
+  .btn-secondary:active { transform: translateY(1px); }
+
+  /* Subtle egg & pet bobbing */
+  .egg-bob { display: inline-block; animation: eggBob 2.4s ease-in-out infinite; }
+  .egg-card:nth-child(2) .egg-bob { animation-delay: 0.3s; }
+  .egg-card:nth-child(3) .egg-bob { animation-delay: 0.6s; }
+  .egg-card:nth-child(4) .egg-bob { animation-delay: 0.9s; }
+  @keyframes eggBob {
+    0%, 100% { transform: translateY(0) rotate(-4deg); }
+    50% { transform: translateY(-6px) rotate(4deg); }
+  }
+
+  .pet-bob { display: inline-block; animation: petBob 2s ease-in-out infinite; }
+  .pet-card:nth-child(2n) .pet-bob { animation-delay: 0.35s; }
+  @keyframes petBob {
+    0%, 100% { transform: translateY(0) rotate(-4deg); }
+    50% { transform: translateY(-6px) rotate(4deg); }
+  }
+
+  .rarity-common    { color: var(--common); }
+  .rarity-uncommon  { color: var(--uncommon); }
+  .rarity-rare      { color: var(--rare); }
+  .rarity-epic      { color: var(--epic); }
+  .rarity-legendary { color: var(--legendary); }
+  .rarity-mythic    { color: var(--mythic); }
+
+  .pet-card.equipped {
+    border-color: rgba(255, 212, 90, 0.85);
+    box-shadow: 0 0 22px rgba(255, 212, 90, 0.2), inset 0 0 18px rgba(255, 212, 90, 0.06);
+    background: rgba(255, 212, 90, 0.07);
+  }
+
+  /* ==========================================
+     Christmas Event Theme & Decorations
+     ========================================== */
+  body.xmas-on {
+    background:
+      radial-gradient(circle at 18% 0%, rgba(220, 38, 38, 0.2), transparent 42%),
+      radial-gradient(circle at 82% 8%, rgba(22, 163, 74, 0.22), transparent 38%),
+      radial-gradient(circle at 50% 100%, rgba(186, 230, 253, 0.14), transparent 45%),
+      linear-gradient(180deg, #0b1624 0%, #060b14 100%);
+    background-attachment: fixed;
+  }
+
+  .snow-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 25;
+    overflow: hidden;
+    display: none;
+  }
+  body.xmas-on .snow-container { display: block; }
+
+  .snowflake {
+    position: absolute;
+    top: -12px;
+    color: rgba(255, 255, 255, 0.85);
+    user-select: none;
+    animation: snowFall linear infinite;
+    text-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+  }
+  @keyframes snowFall {
+    0%   { transform: translateY(-20px) translateX(0) rotate(0deg); opacity: 0; }
+    10%  { opacity: 0.9; }
+    90%  { opacity: 0.85; }
+    100% { transform: translateY(105vh) translateX(35px) rotate(360deg); opacity: 0; }
+  }
+
+  /* String lights along bottom of header */
+  .xmas-lights {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -10px;
+    justify-content: space-around;
+    pointer-events: none;
+    z-index: 35;
+    padding: 0 12px;
+  }
+  body.xmas-on .xmas-lights { display: flex; }
+
+  .xmas-bulb {
+    width: 10px;
+    height: 14px;
+    border-radius: 50% 50% 60% 60%;
+    position: relative;
+    animation: bulbTwinkle 1.6s ease-in-out infinite alternate;
+  }
+  .xmas-bulb::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 2px;
+    width: 6px;
+    height: 4px;
+    background: #1e293b;
+    border-radius: 2px;
+  }
+  .xmas-bulb:nth-child(4n+1) { background: #ef4444; box-shadow: 0 0 10px #ef4444; animation-delay: 0s; }
+  .xmas-bulb:nth-child(4n+2) { background: #22c55e; box-shadow: 0 0 10px #22c55e; animation-delay: 0.4s; }
+  .xmas-bulb:nth-child(4n+3) { background: #facc15; box-shadow: 0 0 10px #facc15; animation-delay: 0.8s; }
+  .xmas-bulb:nth-child(4n+4) { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; animation-delay: 1.2s; }
+  @keyframes bulbTwinkle {
+    0%   { opacity: 0.45; transform: scale(0.92); }
+    100% { opacity: 1; transform: scale(1.08); }
+  }
+
+  /* Santa Hat on Coin */
+  .coin-hat {
+    display: none;
+    position: absolute;
+    top: -46px;
+    right: -12px;
+    width: 96px;
+    height: 82px;
+    pointer-events: none;
+    z-index: 4;
+    transform: rotate(16deg);
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
+  }
+  body.xmas-on .coin-hat { display: block; }
+
+  /* Decorative Mini Christmas Tree Hats around the map */
+  .tree-hat-deco {
+    display: none;
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    pointer-events: none;
+    z-index: 5;
+    filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.4));
+    animation: treeSway 3.6s ease-in-out infinite;
+  }
+  body.xmas-on .tree-hat-deco { display: block; }
+  @keyframes treeSway {
+    0%, 100% { transform: rotate(-4deg); }
+    50% { transform: rotate(4deg); }
+  }
+
+  .xmas-only { display: none; }
+  body.xmas-on .xmas-only { display: block; }
+
+  /* SVG Egg & Pet sizing */
+  .egg-svg-wrap { width: 64px; height: 76px; display: inline-flex; align-items: center; justify-content: center; }
+  .pet-svg-wrap { width: 64px; height: 64px; display: inline-flex; align-items: center; justify-content: center; }
+  .follower-orb svg { width: 48px; height: 48px; }
+
+  /* Hatching Modal Animations */
+  .hatch-egg-stage {
+    position: relative;
+    width: 170px;
+    height: 170px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .hatch-rays {
+    position: absolute;
+    inset: -20px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg, rgba(255, 228, 122, 0.35) 0deg 15deg, transparent 15deg 30deg);
+    opacity: 0;
+    transform: scale(0.5);
+    transition: opacity 0.3s ease, transform 0.5s ease;
+    pointer-events: none;
+  }
+  .hatch-rays.active {
+    opacity: 1;
+    transform: scale(1.1);
+    animation: spinRays 7s linear infinite;
+  }
+  @keyframes spinRays { to { transform: scale(1.1) rotate(360deg); } }
+
+  .egg-wobble { animation: eggWobble 0.42s ease-in-out infinite; }
+  @keyframes eggWobble {
+    0%   { transform: rotate(0deg) scale(1); }
+    20%  { transform: rotate(-14deg) scale(1.04); }
+    40%  { transform: rotate(14deg) scale(1.08); }
+    60%  { transform: rotate(-18deg) scale(1.1); }
+    80%  { transform: rotate(18deg) scale(1.12); }
+    100% { transform: rotate(0deg) scale(1.05); }
+  }
+
+  .egg-crack-pop { animation: eggCrackPop 0.38s ease-out forwards; }
+  @keyframes eggCrackPop {
+    0%   { transform: scale(1.12); opacity: 1; }
+    50%  { transform: scale(1.38); opacity: 0.7; }
+    100% { transform: scale(0.1); opacity: 0; }
+  }
+
+  .pet-reveal-pop { animation: petRevealPop 0.55s cubic-bezier(.18, 1.35, .32, 1) forwards; }
+  @keyframes petRevealPop {
+    0%   { transform: scale(0.1) translateY(24px); opacity: 0; }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
+  }
+
+  @media (max-width: 640px) {
+    .coin-btn { width: 168px; height: 168px; font-size: 78px; }
+    .stage { height: 270px; }
+    .follower-orb { width: 58px; height: 58px; }
+    .follower-orb svg { width: 42px; height: 42px; }
+    .coin-hat { width: 78px; height: 68px; top: -36px; right: -10px; }
+  }
+</style>
+</head>
+<body class="xmas-on antialiased selection:bg-amber-400/30">
+
+  <!-- Gentle Falling Snow Container -->
+  <div id="snowContainer" class="snow-container" aria-hidden="true"></div>
+
+  <!-- Sticky Glassmorphic Header -->
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#080d19]/80 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3.5 sm:gap-3 sm:px-6">
+      <div class="flex items-center gap-2.5">
+        <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400/15 text-2xl ring-1 ring-amber-300/30">🎄</span>
+        <div>
+          <h1 class="text-lg font-black tracking-tight text-white sm:text-2xl leading-none">COIN CRITTERS</h1>
+          <p class="mt-0.5 hidden text-[11px] font-medium text-slate-400 sm:block">Egg Clicker &bull; Collect &bull; Rebirth</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <!-- Christmas Event Mode Switcher -->
+        <button id="eventModeToggle" type="button" class="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-gradient-to-r from-red-600/35 to-emerald-600/35 px-2.5 py-2 text-xs font-extrabold text-white transition hover:brightness-110 active:scale-95 sm:px-3" title="Switch between Main Game and Christmas Gingerbread Event Mode">
+          <span id="eventModeIcon">🍪</span>
+          <span class="hidden sm:inline" id="eventModeLabel">Event Mode</span>
+        </button>
+
+        <!-- Pet Index Button -->
+        <button id="indexButton" type="button" class="flex items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-500/15 px-2.5 py-2 text-xs font-extrabold text-sky-200 transition hover:bg-sky-500/25 active:scale-95 sm:px-3" title="Open Pet Index">
+          <span>📖</span>
+          <span class="hidden sm:inline">Index</span>
+          <span id="indexBadge" class="rounded bg-sky-400/20 px-1.5 py-0.5 text-[10px]">0/23</span>
+        </button>
+
+        <!-- Christmas Event Toggle -->
+        <button id="xmasToggle" type="button" class="flex items-center gap-1.5 rounded-xl border border-red-400/35 bg-gradient-to-r from-red-500/25 to-emerald-500/25 px-2.5 py-2 text-xs font-extrabold text-white transition hover:brightness-110 active:scale-95 sm:px-3" title="Toggle Christmas Decorations">
+          <span>🎅</span>
+          <span class="hidden sm:inline" id="xmasToggleLabel">Xmas ON</span>
+        </button>
+
+        <div class="main-only flex items-center gap-1.5 rounded-xl border border-fuchsia-400/25 bg-fuchsia-500/10 px-2.5 py-2 text-xs font-extrabold text-fuchsia-200 sm:px-3 sm:text-sm" title="Rebirths & Permanent Multiplier">
+          <span>✨</span>
+          <span id="headerRebirths">0</span>
+          <span class="hidden text-fuchsia-300/75 sm:inline">Rebirths</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 rounded-xl border border-amber-300/25 bg-amber-400/10 px-3 py-2 text-sm font-black text-amber-300 shadow-inner sm:px-3.5 sm:text-base whitespace-nowrap">
+          <span id="walletIcon">🪙</span>
+          <span id="coins">0</span>
+        </div>
+
+        <button id="soundToggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-lg text-slate-100 transition hover:bg-white/10 active:scale-95" title="Toggle Sound Effects" aria-label="Toggle Sound">
+          🔊
+        </button>
+      </div>
+    </div>
+    <!-- Festive Header String Lights -->
+    <div id="xmasLights" class="xmas-lights" aria-hidden="true"></div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
+
+    <!-- Christmas Event Banner -->
+    <div class="xmas-only relative mb-5 overflow-hidden rounded-2xl border border-red-400/30 bg-gradient-to-r from-red-600/25 via-emerald-700/25 to-red-600/25 px-4 py-3 text-center shadow-lg">
+      <p class="main-only text-xs font-extrabold tracking-wide text-amber-200 sm:text-sm">
+        🎄 CHRISTMAS EVENT IS LIVE! Hatch limited festive eggs or click <b>Event Mode</b> to start fresh with Gingerbread! 🍪
+      </p>
+      <p class="event-only text-xs font-extrabold tracking-wide text-amber-200 sm:text-sm">
+        🍪 GINGERBREAD EVENT MODE! You start over with Gingerbread currency — hatch holiday pets &amp; fill your Index! (Your main Coin save is safe.)
+      </p>
+    </div>
+
+    <!-- Stats Bar -->
+    <section class="mb-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      <div class="glass-soft rounded-2xl px-4 py-3">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Click Power</div>
+        <div class="mt-1 text-lg font-black text-white" id="clickPower">1</div>
+      </div>
+      <div class="glass-soft rounded-2xl px-4 py-3">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pet Bonus</div>
+        <div class="mt-1 text-lg font-black text-emerald-300" id="petBonus">+0</div>
+      </div>
+      <div class="glass-soft rounded-2xl px-4 py-3">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Rebirth Mult</div>
+        <div class="mt-1 text-lg font-black text-fuchsia-300" id="rebirthMult">1x</div>
+      </div>
+      <div class="glass-soft rounded-2xl px-4 py-3">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Auto-Income</div>
+        <div class="mt-1 text-lg font-black text-sky-300" id="autoIncome">0/s</div>
+      </div>
+      <div class="glass-soft rounded-2xl px-4 py-3 col-span-2 sm:col-span-1">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pets Owned</div>
+        <div class="mt-1 text-lg font-black text-amber-300" id="petCount">0</div>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Layout -->
+    <div class="grid gap-5 lg:grid-cols-[1.05fr_.95fr]">
+
+      <!-- Left Column: Coin Clicker Stage -->
+      <section id="clickArea" class="glass relative flex min-h-[430px] flex-col items-center justify-center overflow-hidden rounded-3xl p-6 text-center sm:p-8">
+        <div class="tree-hat-deco -top-5 -left-3" data-tree-hat style="animation-delay:.2s"></div>
+        <h2 id="clickHeading" class="text-xl font-extrabold tracking-tight text-white">Tap the giant coin!</h2>
+        <p id="clickDesc" class="mt-1 text-xs font-medium text-slate-400 sm:text-sm">Your equipped pets float behind the coin and boost every click.</p>
+
+        <div class="stage mt-4">
+          <div class="coin-halo"></div>
+          <div id="followers" class="followers-arc" aria-label="Equipped pets"></div>
+          <div class="relative z-[2] inline-block">
+            <!-- Santa Hat on Coin -->
+            <svg class="coin-hat" viewBox="0 0 100 84" aria-hidden="true">
+              <path d="M12 62 C18 22, 58 6, 88 26 C72 28, 66 44, 62 58 Z" fill="#dc2626"/>
+              <path d="M22 52 C30 26, 56 16, 76 26 C64 28, 52 38, 46 52 Z" fill="#ef4444" opacity="0.65"/>
+              <rect x="8" y="54" width="60" height="16" rx="8" fill="#f8fafc"/>
+              <circle cx="88" cy="28" r="10" fill="#f8fafc"/>
+            </svg>
+            <button id="coinButton" type="button" class="coin-btn" aria-label="Click coin">🪙</button>
+          </div>
+        </div>
+
+        <div id="clickLabel" class="mt-3 text-sm font-black uppercase tracking-widest text-amber-300">Click to earn coins</div>
+        <div id="clickSubHint" class="mt-1 text-xs text-slate-400">Equip up to 4 pets to orbit your coin!</div>
+      </section>
+
+      <!-- Right Column: Egg Shop & Upgrades -->
+      <section class="glass relative flex flex-col rounded-3xl p-5 sm:p-6">
+        <div class="tree-hat-deco -top-5 -right-3" data-tree-hat style="animation-delay:1.3s"></div>
+
+        <div class="mb-4 flex items-center justify-between">
+          <h2 id="shopTitle" class="text-xl font-extrabold tracking-tight text-white">🥚 Egg Shop</h2>
+          <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-slate-300">Physical SVG Eggs</span>
+        </div>
+
+        <!-- Regular Egg Grid -->
+        <div id="eggGrid" class="main-only grid grid-cols-2 gap-3"></div>
+
+        <!-- Christmas Event Egg Shop Section -->
+        <div id="xmasEggSection" class="xmas-only mt-5 rounded-2xl border border-emerald-400/25 bg-gradient-to-b from-red-500/10 to-emerald-500/10 p-3.5">
+          <div class="mb-3 flex items-center justify-between">
+            <h3 class="text-sm font-black uppercase tracking-wider text-amber-200">🎄 Christmas Event Eggs</h3>
+            <span class="rounded-full bg-red-500/25 px-2 py-0.5 text-[10px] font-bold text-red-200">LIMITED</span>
+          </div>
+          <div id="xmasEggGrid" class="grid grid-cols-1 gap-2.5 sm:grid-cols-3"></div>
+        </div>
+
+        <!-- Status Message -->
+        <div id="message" aria-live="polite" class="mt-4 flex min-h-[38px] items-center justify-center rounded-xl border border-amber-300/15 bg-amber-400/5 px-3 py-2 text-center text-xs font-bold text-amber-200 sm:text-sm">
+          Save coins and hatch a new friend!
+        </div>
+
+        <!-- Auto Clicker Upgrade -->
+        <div class="glass-soft mt-4 rounded-2xl p-4">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div class="flex items-center gap-2">
+                <b id="autoTitle" class="text-sm font-extrabold text-white">🤖 Auto Clicker</b>
+                <span id="autoLevelBadge" class="rounded-md bg-sky-500/20 px-2 py-0.5 text-[11px] font-bold text-sky-300">Lv. 0</span>
+              </div>
+              <p id="autoInfo" class="mt-1 text-xs text-slate-400">Earn coins automatically every second.</p>
+            </div>
+            <button id="buyAuto" type="button" class="btn-gold whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm">
+              Buy &middot; 🪙 1,000
+            </button>
+          </div>
+        </div>
+
+        <!-- Rebirth (Prestige) Panel -->
+        <div class="main-only mt-3 rounded-2xl border border-fuchsia-400/25 bg-gradient-to-br from-fuchsia-500/10 via-purple-500/10 to-amber-500/10 p-4">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div class="flex items-center gap-2">
+                <b class="text-sm font-extrabold text-white">✨ Rebirth</b>
+                <span id="rebirthBadge" class="rounded-md bg-fuchsia-500/25 px-2 py-0.5 text-[11px] font-bold text-fuchsia-200">1x &rarr; 2x</span>
+              </div>
+              <p id="rebirthInfo" class="mt-1 text-xs text-slate-300/85">Reset progress for a permanent +1x multiplier!</p>
+            </div>
+            <button id="rebirthButton" type="button" class="btn-rebirth whitespace-nowrap px-4 py-2.5 text-xs sm:text-sm">
+              Rebirth &middot; 🪙 25,000
+            </button>
+          </div>
+          <!-- Progress bar to Rebirth -->
+          <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-900/70">
+            <div id="rebirthProgress" class="h-full rounded-full bg-gradient-to-r from-fuchsia-400 via-pink-400 to-amber-300 transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Rarity Odds -->
+        <div class="mt-4 rounded-xl border border-white/5 bg-black/20 p-3 text-[11px] leading-relaxed text-slate-400">
+          <b class="text-slate-200">Rarity odds:</b>
+          <span class="rarity-common font-semibold">Common 50%</span> &bull;
+          <span class="rarity-uncommon font-semibold">Uncommon 27%</span> &bull;
+          <span class="rarity-rare font-semibold">Rare 15%</span> &bull;
+          <span class="rarity-epic font-semibold">Epic 6%</span> &bull;
+          <span class="rarity-legendary font-semibold">Legendary 1.8%</span> &bull;
+          <span class="rarity-mythic font-semibold">Mythic 0.2%</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Your Pets Inventory -->
+    <section class="relative mt-8">
+      <div class="tree-hat-deco -top-8 left-40 hidden sm:block" data-tree-hat style="animation-delay:.5s"></div>
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-extrabold tracking-tight text-white">
+            🐾 Your Pets <span class="ml-1 text-sm font-medium text-slate-400">(equip up to 4)</span>
+          </h2>
+        </div>
+        <button id="bestButton" type="button" class="btn-secondary px-4 py-2 text-xs sm:text-sm">
+          ⚡ Equip Best 4
+        </button>
+      </div>
+
+      <div id="petGrid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"></div>
+    </section>
+
+    <!-- Footer & Save Status -->
+    <footer class="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-5 text-xs text-slate-400 sm:flex-row">
+      <div class="flex items-center gap-2">
+        <span class="inline-block h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+        <span id="saveStatus">Progress auto-saved in this browser.</span>
+      </div>
+      <button id="resetSaveButton" type="button" class="rounded-lg border border-red-400/20 bg-red-500/10 px-3 py-1.5 font-semibold text-red-300 transition hover:bg-red-500/20">
+        Reset Save
+      </button>
+    </footer>
+  </main>
+
+  <!-- Custom Confirmation Modal (Rebirth / Reset Save) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+    <div class="glass w-full max-w-sm rounded-3xl p-6 text-center">
+      <div id="modalIcon" class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-fuchsia-500/20 text-3xl ring-1 ring-fuchsia-400/30">✨</div>
+      <h3 id="modalTitle" class="text-xl font-black text-white">Ready to Rebirth?</h3>
+      <p id="modalBody" class="mt-2 text-sm leading-relaxed text-slate-300"></p>
+      <div class="mt-6 flex gap-3">
+        <button id="modalCancel" type="button" class="btn-secondary flex-1 py-2.5 text-sm">Cancel</button>
+        <button id="modalConfirm" type="button" class="btn-rebirth flex-1 py-2.5 text-sm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Physical Egg Hatching Animation Modal -->
+  <div id="hatchModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true">
+    <div class="glass w-full max-w-sm rounded-3xl p-6 text-center">
+      <div id="hatchHeader" class="text-xs font-extrabold uppercase tracking-widest text-amber-300">Hatching Egg...</div>
+      <div class="hatch-egg-stage mt-4">
+        <div id="hatchRays" class="hatch-rays"></div>
+        <div id="hatchVisual" class="relative z-10 flex items-center justify-center"></div>
+      </div>
+      <h3 id="hatchPetName" class="mt-3 text-2xl font-black text-white"></h3>
+      <div id="hatchPetRarity" class="mt-1 text-xs font-black uppercase tracking-widest"></div>
+      <p id="hatchPetPower" class="mt-1 text-xs font-medium text-slate-300"></p>
+      <button id="hatchCloseBtn" type="button" class="btn-gold mt-5 hidden w-full py-2.5 text-sm">Awesome!</button>
+    </div>
+  </div>
+
+  <!-- Pet Index (Collection Book) Modal -->
+  <div id="indexModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true">
+    <div class="glass flex max-h-[85vh] w-full max-w-2xl flex-col rounded-3xl p-5 sm:p-6">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div>
+          <h3 class="text-xl font-black text-white">📖 Pet Index</h3>
+          <p id="indexProgressText" class="text-xs font-semibold text-slate-400">0 / 23 Critters Discovered</p>
+        </div>
+        <button id="indexCloseBtn" type="button" class="btn-secondary px-3 py-1.5 text-xs">Close</button>
+      </div>
+      <!-- Filter Tabs -->
+      <div class="mt-3 flex gap-2">
+        <button type="button" data-index-filter="all" class="btn-gold px-3 py-1.5 text-xs">All</button>
+        <button type="button" data-index-filter="regular" class="btn-secondary px-3 py-1.5 text-xs">Regular</button>
+        <button type="button" data-index-filter="xmas" class="btn-secondary px-3 py-1.5 text-xs">🎄 Christmas</button>
+      </div>
+      <!-- Scrollable Pet Grid -->
+      <div id="indexGrid" class="mt-4 grid grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4"></div>
+    </div>
+  </div>
+
+  <!-- Egg Contents & Rarity Odds Modal -->
+  <div id="eggPreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true">
+    <div class="glass flex max-h-[85vh] w-full max-w-xl flex-col rounded-3xl p-5 sm:p-6">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <div class="flex items-center gap-3">
+          <div id="eggPreviewSvg" class="h-12 w-10 shrink-0"></div>
+          <div>
+            <h3 id="eggPreviewTitle" class="text-lg font-black text-white">Egg Contents</h3>
+            <p id="eggPreviewSub" class="text-xs font-semibold text-slate-400">All pets inside &amp; their hatch chance</p>
+          </div>
+        </div>
+        <button id="eggPreviewCloseBtn" type="button" class="btn-secondary px-3 py-1.5 text-xs">Close</button>
+      </div>
+      <div id="eggPreviewGrid" class="mt-4 grid grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3"></div>
+    </div>
+  </div>
+
+<script>
+// Exact rarity definitions
+const rarityOdds = [
+  { name: "Common",    className: "rarity-common",    weight: 50,  mult: 1 },
+  { name: "Uncommon",  className: "rarity-uncommon",  weight: 27,  mult: 2 },
+  { name: "Rare",      className: "rarity-rare",      weight: 15,  mult: 4 },
+  { name: "Epic",      className: "rarity-epic",      weight: 6,   mult: 8 },
+  { name: "Legendary", className: "rarity-legendary", weight: 1.8, mult: 18 },
+  { name: "Mythic",    className: "rarity-mythic",    weight: 0.2, mult: 50 }
+];
+
+// Regular Pets
+const pets = [
+  { name: "Cloud Cat",      emoji: "🐱", rarity: "Common" },
+  { name: "Tiny Pup",       emoji: "🐶", rarity: "Common" },
+  { name: "Duckling",       emoji: "🐥", rarity: "Common" },
+  { name: "Forest Frog",    emoji: "🐸", rarity: "Uncommon" },
+  { name: "Bunny",          emoji: "🐰", rarity: "Uncommon" },
+  { name: "Blue Dragon",    emoji: "🐲", rarity: "Rare" },
+  { name: "Space Slime",    emoji: "🪼", rarity: "Rare" },
+  { name: "Wizard Fox",     emoji: "🦊", rarity: "Epic" },
+  { name: "Crystal Bee",    emoji: "🐝", rarity: "Epic" },
+  { name: "Golden Griffin", emoji: "🦅", rarity: "Legendary" },
+  { name: "Solar Lion",     emoji: "🦁", rarity: "Legendary" },
+  { name: "Galaxy Phoenix", emoji: "🦄", rarity: "Mythic" }
+];
+
+// Christmas Event Pets
+const xmasPets = [
+  { name: "Jingle Bunny",      emoji: "🐰", rarity: "Common",    isXmas: true },
+  { name: "Cocoa Pup",         emoji: "🐶", rarity: "Common",    isXmas: true },
+  { name: "Gingerbread Cat",   emoji: "🐱", rarity: "Uncommon",  isXmas: true },
+  { name: "Holly Owl",         emoji: "🦉", rarity: "Uncommon",  isXmas: true },
+  { name: "Frosty Penguin",    emoji: "🐧", rarity: "Rare",      isXmas: true },
+  { name: "Tinsel Fox",        emoji: "🦊", rarity: "Rare",      isXmas: true },
+  { name: "Reindeer Drake",    emoji: "🦌", rarity: "Epic",      isXmas: true },
+  { name: "Candy Cane Dragon", emoji: "🐲", rarity: "Epic",      isXmas: true },
+  { name: "Santa Griffin",     emoji: "🦅", rarity: "Legendary", isXmas: true },
+  { name: "Snowflake Unicorn", emoji: "🦄", rarity: "Legendary", isXmas: true },
+  { name: "Kringle Phoenix",   emoji: "🔥", rarity: "Mythic",    isXmas: true }
+];
+
+// Regular Eggs
+const eggs = [
+  { id: "meadow", name: "Meadow Egg", cost: 100,   desc: "A little egg with big surprises.", isXmas: false },
+  { id: "ocean",  name: "Ocean Egg",  cost: 500,   desc: "Hatch a splashy new companion.",   isXmas: false },
+  { id: "galaxy", name: "Galaxy Egg", cost: 2500,  desc: "For collectors who dream big.",    isXmas: false },
+  { id: "royal",  name: "Royal Egg",  cost: 10000, desc: "A very special hatch!",            isXmas: false }
+];
+
+// Christmas Event Eggs
+const xmasEggs = [
+  { id: "candycane", name: "Candy Cane Egg",      cost: 250,  desc: "Peppermint holiday critters!", isXmas: true },
+  { id: "snowman",   name: "Frosty Snowman Egg",  cost: 1500, desc: "Cool pets in winter hats!",    isXmas: true },
+  { id: "northpole", name: "North Pole Gift Egg", cost: 7500, desc: "High-tier festive surprise!",  isXmas: true }
+];
+
+const SAVE_KEY = "coinCrittersSave";
+
+let state = {
+  coins: 0,
+  pets: [],
+  equipped: [],
+  autoLevel: 0,
+  rebirths: 0,
+  muted: false,
+  xmasEnabled: true,
+  eventMode: false,
+  eventData: { gingerbread: 0, pets: [], equipped: [], autoLevel: 0 },
+  discovered: [],
+  lastSaved: Date.now()
+};
+let indexFilter = "all";
+function getMiniTreeHatSVG() {
+  return `<svg viewBox="0 0 60 60" class="h-full w-full">
+    <polygon points="30,4 32,10 38,10 33,14 35,20 30,16 25,20 27,14 22,10 28,10" fill="#facc15"/>
+    <polygon points="30,13 15,32 45,32" fill="#15803d"/>
+    <polygon points="30,24 10,46 50,46" fill="#16a34a"/>
+    <rect x="8" y="45" width="44" height="8" rx="4" fill="#dc2626"/>
+    <circle cx="24" cy="28" r="2.6" fill="#ef4444"/>
+    <circle cx="35" cy="30" r="2.6" fill="#facc15"/>
+    <circle cx="20" cy="40" r="2.8" fill="#38bdf8"/>
+    <circle cx="31" cy="39" r="2.8" fill="#f472b6"/>
+    <circle cx="40" cy="41" r="2.6" fill="#facc15"/>
+  </svg>`;
+}
+
+function getEggSVG(eggId, sizeClass = "w-full h-full") {
+  const shapes = {
+    meadow: `<svg viewBox="0 0 80 96" class="${sizeClass}">
+      <defs><linearGradient id="gMeadow" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#86efac"/><stop offset="100%" stop-color="#16a34a"/></linearGradient></defs>
+      <path d="M40 6 C18 6, 8 42, 8 60 C8 80, 22 90, 40 90 C58 90, 72 80, 72 60 C72 42, 62 6, 40 6 Z" fill="url(#gMeadow)" stroke="#dcfce7" stroke-width="2.5"/>
+      <ellipse cx="26" cy="30" rx="8" ry="14" transform="rotate(-18 26 30)" fill="#fff" opacity="0.35"/>
+      <circle cx="28" cy="60" r="7" fill="#fef08a" opacity="0.85"/>
+      <circle cx="52" cy="46" r="5" fill="#bbf7d0" opacity="0.9"/>
+      <circle cx="48" cy="70" r="6" fill="#f472b6" opacity="0.75"/>
+    </svg>`,
+    ocean: `<svg viewBox="0 0 80 96" class="${sizeClass}">
+      <defs><linearGradient id="gOcean" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#bae6fd"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs>
+      <path d="M40 6 C18 6, 8 42, 8 60 C8 80, 22 90, 40 90 C58 90, 72 80, 72 60 C72 42, 62 6, 40 6 Z" fill="url(#gOcean)" stroke="#e0f2fe" stroke-width="2.5"/>
+      <path d="M10 56 Q25 46 40 56 T70 56" fill="none" stroke="#e0f2fe" stroke-width="4" opacity="0.65"/>
+      <path d="M14 70 Q28 62 42 70 T66 70" fill="none" stroke="#7dd3fc" stroke-width="3.5" opacity="0.7"/>
+      <circle cx="27" cy="30" r="6" fill="#fff" opacity="0.45"/>
+      <circle cx="53" cy="34" r="4" fill="#fff" opacity="0.5"/>
+    </svg>`,
+    galaxy: `<svg viewBox="0 0 80 96" class="${sizeClass}">
+      <defs><linearGradient id="gGalaxy" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a855f7"/><stop offset="50%" stop-color="#4338ca"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
+      <path d="M40 6 C18 6, 8 42, 8 60 C8 80, 22 90, 40 90 C58 90, 72 80, 72 60 C72 42, 62 6, 40 6 Z" fill="url(#gGalaxy)" stroke="#e9d5ff" stroke-width="2.5"/>
+      <ellipse cx="40" cy="52" rx="34" ry="8" transform="rotate(-18 40 52)" fill="none" stroke="#f0abfc" stroke-width="3.5" opacity="0.8"/>
+      <circle cx="26" cy="28" r="2.6" fill="#fff"/>
+      <circle cx="54" cy="32" r="2.2" fill="#fde047"/>
+      <circle cx="34" cy="70" r="2.8" fill="#67e8f9"/>
+      <circle cx="56" cy="64" r="2" fill="#fff"/>
+    </svg>`,
+    royal: `<svg viewBox="0 0 80 96" class="${sizeClass}">
+      <defs><linearGradient id="gRoyal" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#9a3412"/></linearGradient></defs>
+      <path d="M40 12 C18 12, 8 46, 8 62 C8 80, 22 90, 40 90 C58 90, 72 80, 72 62 C72 46, 62 12, 40 12 Z" fill="url(#gRoyal)" stroke="#fef9c3" stroke-width="2.5"/>
+      <polygon points="24,16 30,4 40,12 50,4 56,16" fill="#facc15" stroke="#fef9c3" stroke-width="1.5"/>
+      <path d="M12 52 L68 52 L66 64 L14 64 Z" fill="#7e22ce" opacity="0.85"/>
+      <polygon points="40,46 47,58 40,70 33,58" fill="#38bdf8" stroke="#fff" stroke-width="1.5"/>
+    </svg>`,
+    candycane: `<svg viewBox="0 0 80 96" class="${sizeClass}">
+      <defs>
+        <clipPath id="clipCandy"><path d="M40 6 C18 6, 8 42, 8 60 C8 80, 22 90, 40 90 C58 90, 72 80, 72 60 C72 42, 62 6, 40 6 Z"/></clipPath>
+      </defs>
+      <path d="M40 6 C18 6, 8 42, 8 60 C8 80, 22 90, 40 90 C58 90, 72 80, 72 60 C72 42, 62 6, 40 6 Z" fill="#f8fafc"/>
+      <g clip-path="url(#clipCandy)">
+        <rect x="-15" y="16" width="110" height="11" transform="rotate(-24 40 48)" fill="#ef4444"/>
+        <rect x="-15" y="42" width="110" height="11" transform="rotate(-24 40 48)" fill="#ef4444"/>
+        <rect x="-15" y="68" width="110" height="11" transform="rotate(-24 40 48)" fill="#ef4444"/>
+      </g>
+      <path d="M40 6 C18 6, 8 42, 8 60 C8 80, 22 90, 40 90 C58 90, 72 80, 72 60 C72 42, 62 6, 40 6 Z" fill="none" stroke="#fecaca" stroke-width="2.5"/>
+      <ellipse cx="26" cy="30" rx="7" ry="13" transform="rotate(-18 26 30)" fill="#fff" opacity="0.45"/>
+    </svg>`,
+    snowman: `<svg viewBox="0 0 80 96" class="${sizeClass}">
+      <defs><linearGradient id="gSnow" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f8fafc"/><stop offset="65%" stop-color="#bae6fd"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient></defs>
+      <path d="M40 8 C18 8, 8 42, 8 60 C8 80, 22 90, 40 90 C58 90, 72 80, 72 60 C72 42, 62 8, 40 8 Z" fill="url(#gSnow)" stroke="#e0f2fe" stroke-width="2.5"/>
+      <circle cx="31" cy="40" r="3.2" fill="#0f172a"/>
+      <circle cx="49" cy="40" r="3.2" fill="#0f172a"/>
+      <polygon points="40,45 55,49 40,52" fill="#f97316"/>
+      <rect x="10" y="60" width="60" height="10" rx="5" fill="#dc2626"/>
+      <rect x="48" y="66" width="10" height="18" rx="4" fill="#b91c1c"/>
+    </svg>`,
+    northpole: `<svg viewBox="0 0 80 96" class="${sizeClass}">
+      <defs><linearGradient id="gGift" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#991b1b"/></linearGradient></defs>
+      <path d="M40 12 C18 12, 8 46, 8 62 C8 80, 22 90, 40 90 C58 90, 72 80, 72 62 C72 46, 62 12, 40 12 Z" fill="url(#gGift)" stroke="#fecaca" stroke-width="2.5"/>
+      <rect x="35" y="13" width="10" height="76" fill="#facc15"/>
+      <rect x="9" y="52" width="62" height="10" fill="#facc15"/>
+      <ellipse cx="30" cy="14" rx="11" ry="6" transform="rotate(-20 30 14)" fill="#fde047"/>
+      <ellipse cx="50" cy="14" rx="11" ry="6" transform="rotate(20 50 14)" fill="#fde047"/>
+      <circle cx="40" cy="16" r="5" fill="#eab308"/>
+    </svg>`
+  };
+  return shapes[eggId] || shapes.meadow;
+}
+
+// Reusable little Santa Hat & Tree Hat overlays for SVG pets
+const SVG_SANTA_HAT = `<g transform="translate(14,-4) rotate(-8)">
+  <path d="M8 22 C12 4, 34 0, 48 10 C38 12, 34 18, 32 22 Z" fill="#dc2626"/>
+  <rect x="6" y="19" width="28" height="7" rx="3.5" fill="#f8fafc"/>
+  <circle cx="48" cy="11" r="4.5" fill="#f8fafc"/>
+</g>`;
+
+const SVG_TREE_HAT = `<g transform="translate(18,-6)">
+  <polygon points="22,2 10,16 34,16" fill="#16a34a"/>
+  <polygon points="22,10 6,24 38,24" fill="#15803d"/>
+  <circle cx="22" cy="3" r="3" fill="#facc15"/>
+  <circle cx="16" cy="18" r="2" fill="#ef4444"/>
+  <circle cx="28" cy="19" r="2" fill="#38bdf8"/>
+</g>`;
+
+function getPetSVG(name, sizeClass = "w-full h-full") {
+  const face = (eyeY = 40, eyeC = "#0f172a") => `
+    <circle cx="31" cy="${eyeY}" r="3.6" fill="${eyeC}"/>
+    <circle cx="49" cy="${eyeY}" r="3.6" fill="${eyeC}"/>
+    <circle cx="32.2" cy="${eyeY - 1.2}" r="1.2" fill="#fff"/>
+    <circle cx="50.2" cy="${eyeY - 1.2}" r="1.2" fill="#fff"/>
+  `;
+
+  const map = {
+    // --- Regular Pets ---
+    "Cloud Cat": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <polygon points="18,30 24,10 36,24" fill="#e2e8f0"/><polygon points="62,30 56,10 44,24" fill="#e2e8f0"/>
+      <polygon points="22,26 25,15 32,23" fill="#fda4af"/><polygon points="58,26 55,15 48,23" fill="#fda4af"/>
+      <ellipse cx="40" cy="46" rx="24" ry="20" fill="#f8fafc"/>
+      ${face(43)}<polygon points="37,49 43,49 40,53" fill="#fb7185"/>
+    </svg>`,
+    "Tiny Pup": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <ellipse cx="16" cy="44" rx="8" ry="15" transform="rotate(14 16 44)" fill="#92400e"/>
+      <ellipse cx="64" cy="44" rx="8" ry="15" transform="rotate(-14 64 44)" fill="#92400e"/>
+      <circle cx="40" cy="44" r="22" fill="#d97706"/>
+      <ellipse cx="40" cy="52" rx="12" ry="9" fill="#fde68a"/>
+      ${face(40)}<ellipse cx="40" cy="49" rx="4" ry="3" fill="#1e293b"/>
+    </svg>`,
+    "Duckling": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <ellipse cx="40" cy="54" rx="22" ry="16" fill="#fde047"/>
+      <circle cx="40" cy="34" r="18" fill="#fef08a"/>
+      <ellipse cx="40" cy="40" rx="8" ry="4.5" fill="#f97316"/>
+      ${face(32)}
+    </svg>`,
+    "Forest Frog": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <circle cx="24" cy="24" r="9" fill="#22c55e"/><circle cx="56" cy="24" r="9" fill="#22c55e"/>
+      <ellipse cx="40" cy="46" rx="25" ry="19" fill="#4ade80"/>
+      <ellipse cx="40" cy="54" rx="16" ry="9" fill="#bbf7d0"/>
+      ${face(24)}<path d="M28 48 Q40 56 52 48" fill="none" stroke="#14532d" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>`,
+    "Bunny": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <ellipse cx="28" cy="20" rx="7" ry="18" transform="rotate(-8 28 20)" fill="#f1f5f9"/>
+      <ellipse cx="52" cy="20" rx="7" ry="18" transform="rotate(8 52 20)" fill="#f1f5f9"/>
+      <ellipse cx="28" cy="20" rx="3.5" ry="12" transform="rotate(-8 28 20)" fill="#fda4af"/>
+      <ellipse cx="52" cy="20" rx="3.5" ry="12" transform="rotate(8 52 20)" fill="#fda4af"/>
+      <ellipse cx="40" cy="48" rx="22" ry="19" fill="#ffffff"/>
+      ${face(44)}<circle cx="40" cy="51" r="3" fill="#fb7185"/>
+    </svg>`,
+    "Blue Dragon": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <polygon points="10,32 22,42 14,56" fill="#2563eb"/><polygon points="70,32 58,42 66,56" fill="#2563eb"/>
+      <polygon points="24,24 20,10 32,20" fill="#facc15"/><polygon points="56,24 60,10 48,20" fill="#facc15"/>
+      <ellipse cx="40" cy="46" rx="22" ry="20" fill="#3b82f6"/>
+      <ellipse cx="40" cy="56" rx="13" ry="9" fill="#93c5fd"/>
+      ${face(42)}
+    </svg>`,
+    "Space Slime": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <path d="M16 54 C16 24, 64 24, 64 54 C64 66, 16 66, 16 54 Z" fill="#818cf8"/>
+      <ellipse cx="32" cy="34" rx="7" ry="4" fill="#c7d2fe" opacity="0.6"/>
+      <circle cx="52" cy="30" r="2.5" fill="#fde047"/><circle cx="24" cy="40" r="2" fill="#67e8f9"/>
+      ${face(48, "#1e1b4b")}
+    </svg>`,
+    "Wizard Fox": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <polygon points="18,36 22,16 34,28" fill="#ea580c"/><polygon points="62,36 58,16 46,28" fill="#ea580c"/>
+      <ellipse cx="40" cy="48" rx="22" ry="18" fill="#f97316"/>
+      <polygon points="22,52 40,66 58,52 40,46" fill="#fff7ed"/>
+      <polygon points="40,4 22,28 58,28" fill="#6d28d9"/><circle cx="40" cy="20" r="3" fill="#facc15"/>
+      ${face(46)}
+    </svg>`,
+    "Crystal Bee": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <ellipse cx="22" cy="30" rx="12" ry="7" transform="rotate(-25 22 30)" fill="#bae6fd" opacity="0.8"/>
+      <ellipse cx="58" cy="30" rx="12" ry="7" transform="rotate(25 58 30)" fill="#bae6fd" opacity="0.8"/>
+      <ellipse cx="40" cy="46" rx="22" ry="16" fill="#facc15"/>
+      <rect x="24" y="34" width="6" height="24" rx="3" fill="#1e293b"/>
+      <rect x="38" y="32" width="6" height="28" rx="3" fill="#1e293b"/>
+      <rect x="52" y="34" width="6" height="24" rx="3" fill="#1e293b"/>
+      ${face(44)}
+    </svg>`,
+    "Golden Griffin": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <polygon points="6,26 24,42 12,58" fill="#f59e0b"/><polygon points="74,26 56,42 68,58" fill="#f59e0b"/>
+      <circle cx="40" cy="44" r="21" fill="#fbbf24"/>
+      <polygon points="40,44 33,54 47,54" fill="#ea580c"/>
+      <polygon points="28,24 34,12 40,22 46,12 52,24" fill="#fef08a"/>
+      ${face(40)}
+    </svg>`,
+    "Solar Lion": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <circle cx="40" cy="42" r="28" fill="#ea580c"/>
+      <circle cx="40" cy="42" r="20" fill="#fbbf24"/>
+      ${face(40)}<polygon points="36,48 44,48 40,53" fill="#7c2d12"/>
+    </svg>`,
+    "Galaxy Phoenix": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <path d="M8 34 Q24 14 40 38 Q56 14 72 34 Q58 58 40 48 Q22 58 8 34 Z" fill="#a855f7"/>
+      <circle cx="40" cy="42" r="17" fill="#ec4899"/>
+      <polygon points="40,44 34,53 46,53" fill="#fde047"/>
+      <polygon points="34,16 40,6 46,16" fill="#67e8f9"/>
+      ${face(39)}
+    </svg>`,
+
+    // --- Christmas Event Pets ---
+    "Jingle Bunny": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <ellipse cx="28" cy="24" rx="7" ry="16" transform="rotate(-10 28 24)" fill="#f8fafc"/>
+      <ellipse cx="52" cy="24" rx="7" ry="16" transform="rotate(10 52 24)" fill="#f8fafc"/>
+      <ellipse cx="40" cy="50" rx="22" ry="18" fill="#ffffff"/>
+      ${face(46)}<circle cx="40" cy="52" r="3" fill="#ef4444"/>
+      ${SVG_SANTA_HAT}
+    </svg>`,
+    "Cocoa Pup": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <ellipse cx="16" cy="42" rx="8" ry="15" transform="rotate(14 16 42)" fill="#451a03"/>
+      <ellipse cx="64" cy="42" rx="8" ry="15" transform="rotate(-14 64 42)" fill="#451a03"/>
+      <circle cx="40" cy="42" r="21" fill="#92400e"/>
+      <ellipse cx="40" cy="50" rx="11" ry="8" fill="#fed7aa"/>
+      <rect x="20" y="57" width="40" height="9" rx="4.5" fill="#dc2626"/>
+      ${face(38)}<ellipse cx="40" cy="47" rx="4" ry="3" fill="#0f172a"/>
+    </svg>`,
+    "Gingerbread Cat": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <polygon points="18,32 24,12 36,26" fill="#b45309"/><polygon points="62,32 56,12 44,26" fill="#b45309"/>
+      <ellipse cx="40" cy="46" rx="23" ry="19" fill="#d97706"/>
+      <path d="M18 52 Q28 46 40 52 T62 52" fill="none" stroke="#fff" stroke-width="3"/>
+      ${face(42)}<circle cx="40" cy="49" r="3" fill="#dc2626"/>
+    </svg>`,
+    "Holly Owl": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <ellipse cx="40" cy="48" rx="23" ry="22" fill="#e2e8f0"/>
+      <circle cx="30" cy="40" r="8" fill="#fff"/><circle cx="50" cy="40" r="8" fill="#fff"/>
+      ${face(40)}<polygon points="40,46 35,53 45,53" fill="#f59e0b"/>
+      <circle cx="40" cy="24" r="4" fill="#ef4444"/><ellipse cx="32" cy="22" rx="6" ry="3" fill="#16a34a"/>
+      <ellipse cx="48" cy="22" rx="6" ry="3" fill="#16a34a"/>
+    </svg>`,
+    "Frosty Penguin": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <ellipse cx="40" cy="48" rx="22" ry="22" fill="#1e293b"/>
+      <ellipse cx="40" cy="52" rx="15" ry="15" fill="#f8fafc"/>
+      <polygon points="40,45 34,51 46,51" fill="#f97316"/>
+      ${face(40)}${SVG_TREE_HAT}
+    </svg>`,
+    "Tinsel Fox": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <polygon points="18,36 22,14 34,26" fill="#0ea5e9"/><polygon points="62,36 58,14 46,26" fill="#0ea5e9"/>
+      <ellipse cx="40" cy="46" rx="22" ry="19" fill="#38bdf8"/>
+      <polygon points="22,50 40,65 58,50 40,44" fill="#f0f9ff"/>
+      ${face(44)}${SVG_SANTA_HAT}
+    </svg>`,
+    "Reindeer Drake": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <path d="M26 26 L18 10 M22 18 L12 16" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+      <path d="M54 26 L62 10 M58 18 L68 16" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+      <polygon points="8,36 22,44 12,58" fill="#16a34a"/><polygon points="72,36 58,44 68,58" fill="#16a34a"/>
+      <ellipse cx="40" cy="46" rx="22" ry="19" fill="#b45309"/>
+      ${face(42)}<circle cx="40" cy="52" r="5" fill="#ef4444"/>
+    </svg>`,
+    "Candy Cane Dragon": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <polygon points="10,32 22,42 14,56" fill="#ef4444"/><polygon points="70,32 58,42 66,56" fill="#ef4444"/>
+      <ellipse cx="40" cy="46" rx="22" ry="20" fill="#f8fafc" stroke="#ef4444" stroke-width="4"/>
+      <rect x="24" y="54" width="32" height="5" rx="2.5" fill="#ef4444"/>
+      ${face(42)}${SVG_TREE_HAT}
+    </svg>`,
+    "Santa Griffin": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <polygon points="6,28 24,44 12,58" fill="#dc2626"/><polygon points="74,28 56,44 68,58" fill="#dc2626"/>
+      <circle cx="40" cy="46" r="20" fill="#fef3c7"/>
+      <polygon points="40,46 33,56 47,56" fill="#f59e0b"/>
+      ${face(42)}${SVG_SANTA_HAT}
+    </svg>`,
+    "Snowflake Unicorn": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <polygon points="40,4 34,24 46,24" fill="#fde047"/>
+      <ellipse cx="40" cy="48" rx="22" ry="20" fill="#f0f9ff"/>
+      <path d="M18 42 Q26 26 40 28" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+      ${face(46)}
+    </svg>`,
+    "Kringle Phoenix": `<svg viewBox="0 0 80 80" class="${sizeClass}">
+      <path d="M6 34 Q24 10 40 38 Q56 10 74 34 Q58 60 40 50 Q22 60 6 34 Z" fill="#dc2626"/>
+      <circle cx="40" cy="44" r="18" fill="#facc15"/>
+      <polygon points="40,44 33,54 47,54" fill="#ef4444"/>
+      ${face(40)}${SVG_TREE_HAT}
+    </svg>`
+  };
+
+  return map[name] || map["Cloud Cat"];
+}
+
+// ==========================================
+// Christmas Snow & Lights Initialization
+// ==========================================
+function initXmasDecor() {
+  // Header String Lights
+  const lightsEl = $("xmasLights");
+  lightsEl.innerHTML = Array.from({ length: 18 }, () => `<span class="xmas-bulb"></span>`).join("");
+
+  // Mini Christmas Tree Hats scattered on panels
+  document.querySelectorAll("[data-tree-hat]").forEach(el => {
+    el.innerHTML = getMiniTreeHatSVG();
+  });
+
+  // Gentle Falling Snowflakes
+  const snowEl = $("snowContainer");
+  snowEl.innerHTML = Array.from({ length: 28 }, (_, i) => {
+    const left = Math.random() * 100;
+    const size = 10 + Math.random() * 12;
+    const dur = 7 + Math.random() * 10;
+    const delay = -Math.random() * 14;
+    return `<span class="snowflake" style="left:${left}%;font-size:${size}px;animation-duration:${dur}s;animation-delay:${delay}s;">❄</span>`;
+  }).join("");
+}
+
+// Load saved progress reliably (compatible with existing coinCrittersSave key)
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && typeof saved === "object") {
+      const mainPets = Array.isArray(saved.pets) ? saved.pets : [];
+      const ev = saved.eventData && typeof saved.eventData === "object" ? saved.eventData : {};
+      const evPets = Array.isArray(ev.pets) ? ev.pets : [];
+      const disc = new Set(Array.isArray(saved.discovered) ? saved.discovered : []);
+      mainPets.forEach(p => { if (p && p.name) disc.add(p.name); });
+      evPets.forEach(p => { if (p && p.name) disc.add(p.name); });
+
+      state = {
+        coins: typeof saved.coins === "number" && !isNaN(saved.coins) ? Math.max(0, saved.coins) : 0,
+        pets: mainPets,
+        equipped: Array.isArray(saved.equipped) ? saved.equipped : (saved.equipped ? [saved.equipped] : []),
+        autoLevel: typeof saved.autoLevel === "number" && saved.autoLevel >= 0 ? Math.floor(saved.autoLevel) : 0,
+        rebirths: typeof saved.rebirths === "number" && saved.rebirths >= 0 ? Math.floor(saved.rebirths) : 0,
+        muted: Boolean(saved.muted),
+        xmasEnabled: typeof saved.xmasEnabled === "boolean" ? saved.xmasEnabled : true,
+        eventMode: Boolean(saved.eventMode),
+        eventData: {
+          gingerbread: typeof ev.gingerbread === "number" && !isNaN(ev.gingerbread) ? Math.max(0, ev.gingerbread) : 0,
+          pets: evPets,
+          equipped: Array.isArray(ev.equipped) ? ev.equipped : [],
+          autoLevel: typeof ev.autoLevel === "number" && ev.autoLevel >= 0 ? Math.floor(ev.autoLevel) : 0
+        },
+        discovered: [...disc],
+        lastSaved: typeof saved.lastSaved === "number" ? saved.lastSaved : Date.now()
+      };
+    }
+  } catch (e) {
+    console.warn("Could not load save:", e);
+  }
+}
+
+const $ = id => document.getElementById(id);
+
+function activeData() {
+  return state.eventMode ? state.eventData : state;
+}
+
+function currencyIcon() {
+  return state.eventMode ? "🍪" : "🪙";
+}
+
+function currencyWord() {
+  return state.eventMode ? "gingerbread" : "coins";
+}
+
+function allCatalogPets() {
+  return [...pets, ...xmasPets];
+}
+
+function save(showTime = false) {
+  try {
+    state.lastSaved = Date.now();
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    if (showTime && $("saveStatus")) {
+      const t = new Date(state.lastSaved).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      $("saveStatus").textContent = `Progress auto-saved at ${t}`;
+    }
+  } catch (e) {
+    console.warn("Could not save progress:", e);
+  }
+}
+
+// ==========================================
+// Web Audio API Sound Synthesizer
+// ==========================================
+let audioCtx = null;
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playTone(freq, duration, type = "sine", volume = 0.12, delay = 0, slideTo = null) {
+  if (state.muted) return;
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+    }
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  } catch (e) {}
+}
+
+function playCoinSound() {
+  const jitter = (Math.random() - 0.5) * 90;
+  playTone(980 + jitter, 0.09, "triangle", 0.11, 0, 1420 + jitter);
+  playTone(1480 + jitter, 0.14, "sine", 0.07, 0.03, 1980 + jitter);
+}
+
+function playHatchSound(rarity) {
+  const isSpecial = ["Rare", "Epic", "Legendary", "Mythic"].includes(rarity);
+  const notes = isSpecial
+    ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+    : [523.25, 659.25, 783.99];
+  notes.forEach((n, i) => {
+    playTone(n, 0.22, isSpecial ? "triangle" : "sine", 0.11, i * 0.07);
+  });
+  if (rarity === "Mythic" || rarity === "Legendary") {
+    playTone(1567.98, 0.35, "sine", 0.09, notes.length * 0.07);
+  }
+}
+
+function playUpgradeSound() {
+  playTone(440, 0.1, "triangle", 0.1, 0, 587);
+  playTone(659.25, 0.18, "triangle", 0.1, 0.07, 880);
+}
+
+function playRebirthSound() {
+  const chord = [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+  chord.forEach((freq, i) => {
+    playTone(freq, 0.45, "triangle", 0.11, i * 0.065);
+  });
+}
+
+// ==========================================
+// Game Math Helpers
+// ==========================================
+function rarityInfo(name) {
+  return rarityOdds.find(r => r.name === name) || rarityOdds[0];
+}
+
+function rebirthMultiplier() {
+  return state.eventMode ? 1 : 1 + state.rebirths;
+}
+
+function rebirthCost() {
+  return Math.floor(25000 * Math.pow(2.5, state.rebirths));
+}
+
+function petBonusTotal() {
+  const cur = activeData();
+  return cur.pets
+    .filter(p => cur.equipped.includes(p.id))
+    .reduce((sum, p) => sum + p.mult, 0);
+}
+
+function clickValue() {
+  return (1 + petBonusTotal()) * rebirthMultiplier();
+}
+
+function autoCost() {
+  const cur = activeData();
+  return Math.floor((state.eventMode ? 500 : 1000) * Math.pow(2, cur.autoLevel));
+}
+
+function autoIncomePerSec() {
+  const cur = activeData();
+  return cur.autoLevel * rebirthMultiplier();
+}
+
+function formatNum(n) {
+  return Math.floor(n).toLocaleString();
+}
+
+// ==========================================
+// UI Rendering
+// ==========================================
+function renderFollowers() {
+  const cur = activeData();
+  const equippedPets = cur.equipped
+    .map(id => cur.pets.find(p => p.id === id))
+    .filter(Boolean)
+    .slice(0, 4);
+
+  const container = $("followers");
+  if (container) {
+    container.innerHTML = equippedPets.map((pet, idx) => `
+      <div class="follower-orb slot-${idx}" data-rarity="${pet.rarity}" title="${pet.name} (${pet.rarity}) · +${pet.mult}/click">
+        ${getPetSVG(pet.name)}
+      </div>
+    `).join("");
+  }
+
+  const subHint = $("clickSubHint");
+  if (subHint) {
+    subHint.textContent = equippedPets.length
+      ? `${equippedPets.length}/4 pets orbiting your ${state.eventMode ? "cookie" : "coin"}`
+      : `Equip up to 4 pets to orbit your ${state.eventMode ? "cookie" : "coin"}!`;
+  }
+}
+
+function renderIndex() {
+  const catalog = allCatalogPets();
+  const discoveredCount = state.discovered.length;
+  $("indexBadge").textContent = `${discoveredCount}/${catalog.length}`;
+  $("indexProgressText").textContent = `${discoveredCount} / ${catalog.length} Critters Discovered`;
+
+  const list = catalog.filter(p => {
+    if (indexFilter === "regular") return !p.isXmas;
+    if (indexFilter === "xmas") return Boolean(p.isXmas);
+    return true;
+  });
+
+  document.querySelectorAll("[data-index-filter]").forEach(btn => {
+    const active = btn.dataset.indexFilter === indexFilter;
+    btn.className = `${active ? "btn-gold" : "btn-secondary"} px-3 py-1.5 text-xs`;
+  });
+
+  $("indexGrid").innerHTML = list.map(p => {
+    const found = state.discovered.includes(p.name);
+    const rInfo = rarityInfo(p.rarity);
+    return `
+      <div class="glass-soft flex flex-col items-center rounded-2xl p-3 text-center ${found ? "" : "index-locked"}">
+        <div class="pet-svg-wrap" style="width:56px;height:56px;">${getPetSVG(p.name)}</div>
+        <div class="mt-1 text-xs font-extrabold ${found ? "text-white" : "text-slate-500"}">${found ? p.name : "???"}</div>
+        <div class="mt-0.5 text-[10px] font-black uppercase tracking-wider ${found ? rInfo.className : "text-slate-600"}">${p.rarity}</div>
+        <div class="mt-0.5 text-[10px] text-slate-400">${p.isXmas ? "🎄 Event" : "Standard"} &bull; +${rInfo.mult}/click</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function update() {
+  const isEv = state.eventMode;
+  const cur = activeData();
+  const bal = isEv ? cur.gingerbread : cur.coins;
+  const icon = currencyIcon();
+  const mult = rebirthMultiplier();
+  const bonus = petBonusTotal();
+  const clickVal = clickValue();
+  const autoInc = autoIncomePerSec();
+  const nextAutoCost = autoCost();
+  const nextRebirthCost = rebirthCost();
+  const progressPct = Math.min(100, (state.coins / nextRebirthCost) * 100);
+
+  // Sync Christmas theme & Event Mode classes
+  document.body.classList.toggle("xmas-on", state.xmasEnabled || isEv);
+  document.body.classList.toggle("event-mode", isEv);
+  $("xmasToggleLabel").textContent = state.xmasEnabled ? "Xmas ON" : "Xmas OFF";
+  $("eventModeIcon").textContent = isEv ? "🪙" : "🍪";
+  $("eventModeLabel").textContent = isEv ? "Main Mode" : "Event Mode";
+  $("walletIcon").textContent = icon;
+  $("coinButton").textContent = icon;
+  $("coinButton").setAttribute("aria-label", isEv ? "Click gingerbread cookie" : "Click coin");
+  $("clickHeading").textContent = isEv ? "Tap the giant gingerbread!" : "Tap the giant coin!";
+  $("clickDesc").textContent = isEv
+    ? "Earn gingerbread in this fresh holiday event mode and collect festive pets."
+    : "Your equipped pets float behind the coin and boost every click.";
+  $("clickLabel").textContent = isEv ? "Click to bake gingerbread" : "Click to earn coins";
+  $("shopTitle").textContent = isEv ? "🎄 Event Egg Shop" : "🥚 Egg Shop";
+  $("autoTitle").textContent = isEv ? "🧝 Elf Auto-Baker" : "🤖 Auto Clicker";
+
+  // Header & Stats
+  $("coins").textContent = formatNum(bal);
+  $("headerRebirths").textContent = state.rebirths;
+  $("soundToggle").textContent = state.muted ? "🔇" : "🔊";
+  $("indexBadge").textContent = `${state.discovered.length}/${allCatalogPets().length}`;
+
+  $("clickPower").textContent = formatNum(clickVal);
+  $("petBonus").textContent = "+" + formatNum(bonus);
+  $("rebirthMult").textContent = isEv ? "1x (Event)" : mult + "x";
+  $("autoIncome").textContent = formatNum(autoInc) + "/s";
+  if ($("petCount")) $("petCount").textContent = cur.pets.length;
+
+  // Followers behind the coin/cookie
+  renderFollowers();
+
+  // Regular Eggs (Physical SVG Eggs)
+  $("eggGrid").innerHTML = eggs.map((e, i) => `
+    <div class="egg-card glass-soft flex flex-col items-center rounded-2xl p-3 text-center">
+      <div class="egg-bob egg-svg-wrap">${getEggSVG(e.id)}</div>
+      <h3 class="mt-1.5 text-sm font-extrabold text-white">${e.name}</h3>
+      <p class="mt-0.5 line-clamp-2 text-[11px] text-slate-400">${e.desc}</p>
+      <div class="mt-2 text-xs font-bold text-amber-300">🪙 ${e.cost.toLocaleString()}</div>
+      <div class="mt-2 flex w-full gap-1.5">
+        <button type="button" data-preview-egg="${i}" data-pool="regular" class="btn-secondary px-2.5 py-2 text-[11px]" title="View pets & rarity">👀</button>
+        <button type="button" data-egg="${i}" data-pool="regular" class="btn-gold flex-1 py-2 text-xs" ${state.coins < e.cost ? "disabled" : ""}>
+          Open Egg
+        </button>
+      </div>
+    </div>
+  `).join("");
+
+  // Christmas Event Eggs (use Gingerbread in Event Mode, Coins in Main Mode)
+  $("xmasEggSection").classList.toggle("mt-5", !isEv);
+  $("xmasEggGrid").innerHTML = xmasEggs.map((e, i) => `
+    <div class="egg-card glass-soft flex flex-col items-center rounded-2xl border-red-400/20 p-2.5 text-center">
+      <div class="egg-bob egg-svg-wrap" style="width:54px;height:66px;">${getEggSVG(e.id)}</div>
+      <h3 class="mt-1 text-xs font-extrabold text-white">${e.name}</h3>
+      <div class="mt-1 text-[11px] font-bold text-amber-300">${icon} ${e.cost.toLocaleString()}</div>
+      <div class="mt-1.5 flex w-full gap-1">
+        <button type="button" data-preview-egg="${i}" data-pool="xmas" class="btn-secondary px-2 py-1.5 text-[10px]" title="View pets & rarity">👀</button>
+        <button type="button" data-egg="${i}" data-pool="xmas" class="btn-gold flex-1 py-1.5 text-[11px]" ${bal < e.cost ? "disabled" : ""}>
+          Open
+        </button>
+      </div>
+    </div>
+  `).join("");
+
+  // Auto Clicker / Elf Auto-Baker UI
+  $("autoLevelBadge").textContent = `Lv. ${cur.autoLevel}`;
+  $("autoInfo").textContent = cur.autoLevel > 0
+    ? `Generating +${formatNum(autoInc)} ${currencyWord()}/sec`
+    : `Earn ${currencyWord()} automatically every second.`;
+  $("buyAuto").textContent = `${cur.autoLevel === 0 ? "Buy" : "Upgrade"} · ${icon} ${formatNum(nextAutoCost)}`;
+  $("buyAuto").disabled = bal < nextAutoCost;
+
+  // Rebirth UI
+  $("rebirthBadge").textContent = `${mult}x → ${mult + 1}x`;
+  $("rebirthInfo").textContent = state.coins >= nextRebirthCost
+    ? `Ready! Reset for a permanent ${mult + 1}x coin multiplier.`
+    : `Need ${formatNum(nextRebirthCost - state.coins)} more coins to rebirth.`;
+  $("rebirthButton").textContent = `Rebirth · 🪙 ${formatNum(nextRebirthCost)}`;
+  $("rebirthButton").disabled = state.coins < nextRebirthCost;
+  $("rebirthProgress").style.width = `${progressPct}%`;
+
+  // Pets Grid (Custom SVG Creatures)
+  if (cur.pets.length === 0) {
+    $("petGrid").innerHTML = `
+      <div class="col-span-full rounded-2xl border border-dashed border-white/20 bg-white/[0.02] p-8 text-center text-sm text-slate-400">
+        You haven't hatched any pets in ${isEv ? "Event Mode" : "Main Mode"} yet. Open an egg to get started!
+      </div>
+    `;
+  } else {
+    $("petGrid").innerHTML = cur.pets.map(p => {
+      const isEq = cur.equipped.includes(p.id);
+      const rInfo = rarityInfo(p.rarity);
+      return `
+        <div class="pet-card glass-soft ${isEq ? "equipped" : ""} flex flex-col items-center rounded-2xl p-3 text-center">
+          <div class="pet-bob pet-svg-wrap">${getPetSVG(p.name)}</div>
+          <div class="mt-1.5 text-sm font-extrabold text-white">${p.name}</div>
+          <div class="mt-0.5 text-[10px] font-black uppercase tracking-wider ${rInfo.className}">${p.rarity}</div>
+          <div class="mt-1 mb-2.5 text-[11px] font-medium text-slate-400">+${p.mult} base/click</div>
+          <button type="button" data-equip="${p.id}" class="${isEq ? "btn-gold" : "btn-secondary"} mt-auto w-full py-1.5 text-xs">
+            ${isEq ? "Unequip" : "Equip"}
+          </button>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // Bind dynamic buttons
+  document.querySelectorAll("[data-egg]").forEach(btn => {
+    btn.addEventListener("click", () => hatch(Number(btn.dataset.egg), btn.dataset.pool === "xmas"));
+  });
+
+  document.querySelectorAll("[data-preview-egg]").forEach(btn => {
+    btn.addEventListener("click", () => openEggPreview(Number(btn.dataset.previewEgg), btn.dataset.pool === "xmas"));
+  });
+
+  document.querySelectorAll("[data-equip]").forEach(btn => {
+    btn.addEventListener("click", () => toggleEquip(btn.dataset.equip));
+  });
+}
+
+function openEggPreview(index, isXmas = false) {
+  const egg = (isXmas ? xmasEggs : eggs)[index];
+  if (!egg) return;
+  const petList = isXmas ? xmasPets : pets;
+
+  $("eggPreviewSvg").innerHTML = getEggSVG(egg.id);
+  $("eggPreviewTitle").textContent = `${egg.name} Contents`;
+  $("eggPreviewSub").textContent = `${petList.length} pets inside · Exact hatch chance & rarity`;
+
+  $("eggPreviewGrid").innerHTML = petList.map(p => {
+    const rInfo = rarityInfo(p.rarity);
+    const sameRarityCount = petList.filter(x => x.rarity === p.rarity).length;
+    const chance = (rInfo.weight / sameRarityCount);
+    const chanceLabel = chance < 1 ? chance.toFixed(2) : chance.toFixed(1).replace(/\.0$/, "");
+    return `
+      <div class="glass-soft flex flex-col items-center rounded-2xl p-3 text-center">
+        <div class="pet-svg-wrap" style="width:56px;height:56px;">${getPetSVG(p.name)}</div>
+        <div class="mt-1 text-xs font-extrabold text-white">${p.name}</div>
+        <div class="mt-0.5 text-[10px] font-black uppercase tracking-wider ${rInfo.className}">${p.rarity}</div>
+        <div class="mt-1 rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-bold text-amber-200">${chanceLabel}% chance</div>
+        <div class="mt-0.5 text-[10px] text-slate-400">+${rInfo.mult} base/click</div>
+      </div>
+    `;
+  }).join("");
+
+  $("eggPreviewModal").classList.remove("hidden");
+  $("eggPreviewModal").classList.add("flex");
+}
+
+// ==========================================
+// Core Gameplay Actions + Hatch Modal
+// ==========================================
+function openHatchAnimation(egg, pet, rInfo) {
+  const modal = $("hatchModal");
+  const visual = $("hatchVisual");
+  const rays = $("hatchRays");
+  const header = $("hatchHeader");
+  const nameEl = $("hatchPetName");
+  const rarityEl = $("hatchPetRarity");
+  const powerEl = $("hatchPetPower");
+  const closeBtn = $("hatchCloseBtn");
+
+  header.textContent = `Hatching ${egg.name}...`;
+  nameEl.textContent = "";
+  rarityEl.textContent = "";
+  rarityEl.className = "mt-1 text-xs font-black uppercase tracking-widest";
+  powerEl.textContent = "";
+  rays.classList.remove("active");
+  closeBtn.classList.add("hidden");
+
+  visual.innerHTML = `<div class="egg-wobble w-28 h-32">${getEggSVG(egg.id)}</div>`;
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+
+  // Crack pop
+  setTimeout(() => {
+    const eggWrap = visual.firstElementChild;
+    if (eggWrap) {
+      eggWrap.classList.remove("egg-wobble");
+      eggWrap.classList.add("egg-crack-pop");
+    }
+    playTone(280, 0.14, "sawtooth", 0.08, 0, 90);
+  }, 850);
+
+  // Reveal hatched SVG pet
+  setTimeout(() => {
+    rays.classList.add("active");
+    visual.innerHTML = `<div class="pet-reveal-pop w-32 h-32">${getPetSVG(pet.name)}</div>`;
+    header.textContent = egg.isXmas ? "🎄 Holiday Hatch!" : "New Critter Hatched!";
+    nameEl.textContent = pet.name;
+    rarityEl.textContent = pet.rarity;
+    rarityEl.classList.add(rInfo.className);
+    powerEl.textContent = `+${pet.mult} base coins per click`;
+    closeBtn.classList.remove("hidden");
+    playHatchSound(pet.rarity);
+  }, 1150);
+}
+
+$("hatchCloseBtn").addEventListener("click", () => {
+  $("hatchModal").classList.add("hidden");
+  $("hatchModal").classList.remove("flex");
+});
+
+function hatch(index, isXmas = false) {
+  const isEv = state.eventMode;
+  const cur = activeData();
+  const sourceEggs = isXmas ? xmasEggs : eggs;
+  const egg = sourceEggs[index];
+  if (!egg) return;
+  const bal = isEv ? cur.gingerbread : cur.coins;
+  if (bal < egg.cost) return;
+
+  if (isEv) cur.gingerbread -= egg.cost;
+  else cur.coins -= egg.cost;
+
+  const rarity = rollRarity();
+  const petList = isXmas ? xmasPets : pets;
+  const pool = petList.filter(p => p.rarity === rarity);
+  const chosen = pool[Math.floor(Math.random() * pool.length)] || petList[0];
+  const info = rarityInfo(rarity);
+
+  const pet = {
+    ...chosen,
+    id: (Date.now() + Math.random()).toString(36),
+    mult: info.mult
+  };
+
+  cur.pets.push(pet);
+  if (cur.equipped.length < 4) {
+    cur.equipped.push(pet.id);
+  }
+  if (!state.discovered.includes(pet.name)) {
+    state.discovered.push(pet.name);
+  }
+
+  $("message").textContent = `You hatched ${pet.name} — ${rarity}!`;
+  save(true);
+  update();
+  openHatchAnimation(egg, pet, info);
+}
+
+function rollRarity() {
+  let roll = Math.random() * 100;
+  let total = 0;
+  for (const r of rarityOdds) {
+    total += r.weight;
+    if (roll < total) return r.name;
+  }
+  return "Common";
+}
+
+function earnCoins(event) {
+  const gain = clickValue();
+  if (state.eventMode) state.eventData.gingerbread += gain;
+  else state.coins += gain;
+  playCoinSound();
+
+  // Tactile pop animation on the coin/cookie
+  const btn = $("coinButton");
+  btn.classList.remove("popping");
+  void btn.offsetWidth;
+  btn.classList.add("popping");
+  setTimeout(() => btn.classList.remove("popping"), 110);
+
+  // Floating "+gain" text
+  const area = $("clickArea");
+  if (area) {
+    const el = document.createElement("div");
+    el.className = "float-text";
+    el.textContent = `+${formatNum(gain)} ${currencyIcon()}`;
+    const rect = area.getBoundingClientRect();
+    const x = event && event.clientX ? event.clientX - rect.left : rect.width / 2;
+    const y = event && event.clientY ? event.clientY - rect.top : rect.height / 2;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    area.appendChild(el);
+    setTimeout(() => el.remove(), 860);
+  }
+
+  save();
+  update();
+}
+
+function toggleEquip(id) {
+  const cur = activeData();
+  if (cur.equipped.includes(id)) {
+    cur.equipped = cur.equipped.filter(x => x !== id);
+  } else if (cur.equipped.length < 4) {
+    cur.equipped.push(id);
+  } else {
+    $("message").textContent = "You can equip only 4 pets at once. Unequip one first.";
+    return;
+  }
+  save();
+  update();
+}
+
+// ==========================================
+// Confirmation Modal Helper
+// ==========================================
+let pendingConfirmAction = null;
+
+function openModal({ icon, title, body, confirmLabel, onConfirm }) {
+  $("modalIcon").textContent = icon;
+  $("modalTitle").textContent = title;
+  $("modalBody").textContent = body;
+  $("modalConfirm").textContent = confirmLabel;
+  pendingConfirmAction = onConfirm;
+  $("confirmModal").classList.remove("hidden");
+  $("confirmModal").classList.add("flex");
+}
+
+function closeModal() {
+  pendingConfirmAction = null;
+  $("confirmModal").classList.add("hidden");
+  $("confirmModal").classList.remove("flex");
+}
+
+$("modalCancel").addEventListener("click", closeModal);
+$("modalConfirm").addEventListener("click", () => {
+  const fn = pendingConfirmAction;
+  closeModal();
+  if (typeof fn === "function") fn();
+});
+$("confirmModal").addEventListener("click", e => {
+  if (e.target === $("confirmModal")) closeModal();
+});
+
+// ==========================================
+// Event Listeners & Loops
+// ==========================================
+$("coinButton").addEventListener("click", earnCoins);
+
+$("eventModeToggle").addEventListener("click", () => {
+  state.eventMode = !state.eventMode;
+  playUpgradeSound();
+  $("message").textContent = state.eventMode
+    ? "Welcome to Christmas Event Mode! Bake gingerbread & hatch holiday eggs!"
+    : "Returned to Main Coin Mode!";
+  save(true);
+  update();
+});
+
+$("indexButton").addEventListener("click", () => {
+  renderIndex();
+  $("indexModal").classList.remove("hidden");
+  $("indexModal").classList.add("flex");
+});
+$("indexCloseBtn").addEventListener("click", () => {
+  $("indexModal").classList.add("hidden");
+  $("indexModal").classList.remove("flex");
+});
+$("indexModal").addEventListener("click", e => {
+  if (e.target === $("indexModal")) {
+    $("indexModal").classList.add("hidden");
+    $("indexModal").classList.remove("flex");
+  }
+});
+
+$("eggPreviewCloseBtn").addEventListener("click", () => {
+  $("eggPreviewModal").classList.add("hidden");
+  $("eggPreviewModal").classList.remove("flex");
+});
+$("eggPreviewModal").addEventListener("click", e => {
+  if (e.target === $("eggPreviewModal")) {
+    $("eggPreviewModal").classList.add("hidden");
+    $("eggPreviewModal").classList.remove("flex");
+  }
+});
+document.querySelectorAll("[data-index-filter]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    indexFilter = btn.dataset.indexFilter;
+    renderIndex();
+  });
+});
+
+$("xmasToggle").addEventListener("click", () => {
+  state.xmasEnabled = !state.xmasEnabled;
+  playUpgradeSound();
+  save(true);
+  update();
+});
+
+$("soundToggle").addEventListener("click", () => {
+  state.muted = !state.muted;
+  if (!state.muted) playUpgradeSound();
+  save(true);
+  update();
+});
+
+$("buyAuto").addEventListener("click", () => {
+  const isEv = state.eventMode;
+  const cur = activeData();
+  const cost = autoCost();
+  const bal = isEv ? cur.gingerbread : cur.coins;
+  if (bal < cost) return;
+  if (isEv) cur.gingerbread -= cost;
+  else cur.coins -= cost;
+  cur.autoLevel++;
+  playUpgradeSound();
+  $("message").textContent = `${isEv ? "Elf Auto-Baker" : "Auto Clicker"} upgraded to Level ${cur.autoLevel}!`;
+  save(true);
+  update();
+});
+
+$("bestButton").addEventListener("click", () => {
+  const cur = activeData();
+  if (!cur.pets.length) {
+    $("message").textContent = "Hatch a pet first!";
+    return;
+  }
+  cur.equipped = [...cur.pets]
+    .sort((a, b) => b.mult - a.mult)
+    .slice(0, 4)
+    .map(p => p.id);
+  playUpgradeSound();
+  $("message").textContent = "Your strongest 4 pets are equipped!";
+  save(true);
+  update();
+});
+
+$("rebirthButton").addEventListener("click", () => {
+  const cost = rebirthCost();
+  if (state.coins < cost) return;
+  const nextMult = rebirthMultiplier() + 1;
+  openModal({
+    icon: "✨",
+    title: "Confirm Rebirth?",
+    body: `This will reset your coins, pets, and auto-clicker level, and grant you Rebirth #${state.rebirths + 1} with a permanent ${nextMult}x multiplier on ALL coin earnings!`,
+    confirmLabel: `Rebirth (${nextMult}x)`,
+    onConfirm: () => {
+      state.coins = 0;
+      state.pets = [];
+      state.equipped = [];
+      state.autoLevel = 0;
+      state.rebirths += 1;
+      playRebirthSound();
+      $("message").textContent = `Rebirth complete! You now earn ${nextMult}x coins!`;
+      save(true);
+      update();
+    }
+  });
+});
+
+$("resetSaveButton").addEventListener("click", () => {
+  openModal({
+    icon: "⚠️",
+    title: "Reset All Progress?",
+    body: "This will permanently delete your coins, gingerbread, pets, rebirths, and Pet Index from this browser.",
+    confirmLabel: "Reset Save",
+    onConfirm: () => {
+      const keepMuted = state.muted;
+      state = {
+        coins: 0,
+        pets: [],
+        equipped: [],
+        autoLevel: 0,
+        rebirths: 0,
+        muted: keepMuted,
+        xmasEnabled: true,
+        eventMode: false,
+        eventData: { gingerbread: 0, pets: [], equipped: [], autoLevel: 0 },
+        discovered: [],
+        lastSaved: Date.now()
+      };
+      localStorage.removeItem(SAVE_KEY);
+      $("message").textContent = "Save cleared. Fresh start!";
+      save(true);
+      update();
+    }
+  });
+});
+
+// Auto-clicker income tick (every second)
+setInterval(() => {
+  const cur = activeData();
+  if (cur.autoLevel > 0) {
+    const inc = autoIncomePerSec();
+    if (state.eventMode) state.eventData.gingerbread += inc;
+    else state.coins += inc;
+    save();
+    update();
+  }
+}, 1000);
+
+// Regular auto-save heartbeat & exit hooks
+setInterval(() => save(true), 10000);
+window.addEventListener("beforeunload", () => save());
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") save();
+});
+
+// Boot
+loadSave();
+initXmasDecor();
+update();
+save(true);
+</script>
+</body>
+</html>
